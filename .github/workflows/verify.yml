@@ -1,0 +1,32 @@
+name: Dotfiles verification
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: ${{ github.event.repository.visibility == 'public' && github.repository_owner == 'rrglab' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify installation
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -x install.sh
+          sh -n install.sh
+          export GIT_CONFIG_GLOBAL="$RUNNER_TEMP/dotfiles-test-config"
+          export GIT_CONFIG_NOSYSTEM=1
+          ./install.sh
+          test "$(git config --global --get fetch.prune)" = true
+          test "$(git config --global --get pull.ff)" = only
+          test "$(git config --global --get init.defaultBranch)" = main
+          git config --global pull.ff false
+          cp "$GIT_CONFIG_GLOBAL" "$RUNNER_TEMP/config-before"
+          ./install.sh
+          cmp "$GIT_CONFIG_GLOBAL" "$RUNNER_TEMP/config-before"
